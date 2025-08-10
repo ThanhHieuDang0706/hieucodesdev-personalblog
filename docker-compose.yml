@@ -1,0 +1,104 @@
+version: '3.8'
+
+services:
+  # Database
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: personal-blog-db
+    environment:
+      SA_PASSWORD: "BlogPassword123!"
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - blog-network
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./src/backend
+      dockerfile: Services/AuthService/Dockerfile
+    container_name: auth-service
+    ports:
+      - "7001:80"
+    depends_on:
+      - sqlserver
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=PersonalBlogDb;User Id=sa;Password=BlogPassword123!;TrustServerCertificate=true;
+    networks:
+      - blog-network
+
+  # Blog Service
+  blog-service:
+    build:
+      context: ./src/backend
+      dockerfile: Services/BlogService/Dockerfile
+    container_name: blog-service
+    ports:
+      - "7002:80"
+    depends_on:
+      - sqlserver
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=PersonalBlogDb;User Id=sa;Password=BlogPassword123!;TrustServerCertificate=true;
+    networks:
+      - blog-network
+
+  # Comment Service
+  comment-service:
+    build:
+      context: ./src/backend
+      dockerfile: Services/CommentService/Dockerfile
+    container_name: comment-service
+    ports:
+      - "7003:80"
+    depends_on:
+      - sqlserver
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=PersonalBlogDb;User Id=sa;Password=BlogPassword123!;TrustServerCertificate=true;
+    networks:
+      - blog-network
+
+  # Media Service
+  media-service:
+    build:
+      context: ./src/backend
+      dockerfile: Services/MediaService/Dockerfile
+    container_name: media-service
+    ports:
+      - "7004:80"
+    depends_on:
+      - sqlserver
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=PersonalBlogDb;User Id=sa;Password=BlogPassword123!;TrustServerCertificate=true;
+    networks:
+      - blog-network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./src/frontend/blog-frontend
+      dockerfile: Dockerfile
+    container_name: blog-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - auth-service
+      - blog-service
+      - comment-service
+      - media-service
+    networks:
+      - blog-network
+
+volumes:
+  sqlserver_data:
+
+networks:
+  blog-network:
+    driver: bridge
